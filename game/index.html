@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RIVET — Interactive 2D Word-Circuit Game</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="workshop-shell">
+    <!-- Top HUD -->
+    <header class="hud-bar">
+      <div class="brand-block">
+        <div class="brand-title">RIV<span>ET</span></div>
+        <div class="brand-sub">
+          Overlap 2+ letters &amp; steer <strong>→ / ↓</strong> across the 2D circuit to hit <strong>Relay Pads</strong>. Click any word to <strong>branch</strong>.
+        </div>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="m-label">SCORE</span>
+          <strong class="m-value" id="hud-score">0</strong>
+        </div>
+        <div class="metric">
+          <span class="m-label">WELDS</span>
+          <strong class="m-value" id="hud-welds">0</strong>
+        </div>
+        <div class="metric">
+          <span class="m-label">FLUX</span>
+          <strong class="m-value cyan">⚡<span id="hud-sparks">2</span></strong>
+        </div>
+        <div class="metric">
+          <span class="m-label">BEST</span>
+          <strong class="m-value" id="hud-best">0</strong>
+        </div>
+        <div class="metric timer-metric">
+          <span class="m-label">TIME</span>
+          <strong class="m-value amber" id="hud-timer">90s</strong>
+          <div class="timer-track"><div class="timer-fill" id="hud-timer-bar"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" class="icon-btn" id="btn-pause" title="Pause (Esc)">⏸</button>
+        <button type="button" class="icon-btn" id="btn-mute" title="Toggle Audio">🔊</button>
+      </div>
+    </header>
+
+    <!-- Thread Strip -->
+    <section class="thread-bar">
+      <div class="thread-header">
+        <span class="thread-label">CIRCUIT THREAD</span>
+        <span class="thread-meta" id="thread-meta"></span>
+      </div>
+      <div class="thread-strip" id="thread-strip"></div>
+    </section>
+
+    <!-- Main Workbench -->
+    <main class="workbench">
+      <!-- Left: 2D Blueprint Board + Interactive Tile Tray -->
+      <div class="stage-col">
+        <div class="blueprint-stage">
+          <svg class="circuit-svg" id="circuit-svg" aria-hidden="true"></svg>
+          <div class="blueprint-grid" id="blueprint-grid"></div>
+          <canvas class="spark-canvas" id="spark-canvas"></canvas>
+        </div>
+
+        <div class="feedback-banner info" id="feedback-banner">
+          <span class="fb-icon">⚡</span>
+          <span class="fb-text">Click a suffix or type letters to weld your next word.</span>
+        </div>
+
+        <div class="controls-dock">
+          <div class="action-buttons">
+            <button type="button" class="ctrl-btn dir-btn" id="btn-dir">
+              <span class="key-cap">Shift</span> STEER <strong>→ RIGHT</strong>
+            </button>
+            <button type="button" class="ctrl-btn flux-btn" id="btn-flux">
+              <span class="key-cap">Space</span> FLUX HINT <strong>⚡2</strong>
+            </button>
+            <button type="button" class="ctrl-btn reforge-btn" id="btn-reforge">
+              <span class="key-cap">Tab</span> REFORGE <strong>-4s</strong>
+            </button>
+            <button type="button" class="ctrl-btn erase-btn" id="btn-erase">
+              <span class="key-cap">⌫</span> ERASE
+            </button>
+            <button type="button" class="ctrl-btn weld-btn" id="btn-weld">
+              WELD <span class="key-cap">↵</span>
+            </button>
+          </div>
+          <div class="tile-tray" id="tile-tray" aria-label="Interactive Letter Tray"></div>
+        </div>
+      </div>
+
+      <!-- Right: Sidebar (How to Play, Contracts, Open Welds) -->
+      <aside class="side-col">
+        <div class="side-card how-card">
+          <div class="card-head">
+            <span>HOW TO PLAY</span>
+            <span class="card-tag">2D WORD CIRCUIT</span>
+          </div>
+          <ol class="rules-list">
+            <li><strong>Weld</strong> a word starting with the last <strong>2+ letters</strong> of the active word (click suffix tiles to lock length).</li>
+            <li><strong>Steer → or ↓</strong> (<kbd>Shift</kbd>) to hit glowing <strong>×2</strong>, <strong>+5s</strong>, <strong>+25</strong> &amp; <strong>⚡</strong> Relay Pads.</li>
+            <li><strong>Branch anywhere:</strong> click <em>any</em> earlier word on the board to fork a new circuit arm.</li>
+            <li><strong>Flux Hint</strong> (<kbd>Space</kbd>): spend ⚡ to project a clickable ghost word.</li>
+          </ol>
+        </div>
+
+        <div class="side-card contracts-card">
+          <div class="card-head">
+            <span>WORKSHOP CONTRACTS</span>
+            <span class="card-tag">+25–30 EACH</span>
+          </div>
+          <div class="contracts-list" id="contracts-list"></div>
+        </div>
+
+        <div class="side-card welds-card">
+          <div class="card-head">
+            <span>OPEN WELDS</span>
+            <span class="card-tag" id="open-welds-title"></span>
+          </div>
+          <div class="open-welds-list" id="open-welds-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Start / How-to-Play Overlay -->
+  <div class="overlay" id="start-overlay">
+    <div class="modal-card start-modal">
+      <div class="modal-kicker">INTERACTIVE 2D WORD-CIRCUIT GAME</div>
+      <h1 class="modal-logo">RIV<span>ET</span></h1>
+      <p class="modal-lead">
+        Don't just type a word chain — <strong>steer it across a 2D circuit board</strong>, lock gold overlaps, branch off any earlier word, and slam through glowing Relay Pads.
+      </p>
+
+      <div class="twist-grid">
+        <div class="twist-item">
+          <div class="twist-num">1</div>
+          <strong>Lock &amp; Weld Overlaps</strong>
+          <span>Start each word with the last 2–5 letters of your active anchor. Score = <code>letters × overlap</code>, plus <code>+2s</code> per letter past 2.</span>
+        </div>
+        <div class="twist-item">
+          <div class="twist-num">2</div>
+          <strong>Steer 90° Into Relays</strong>
+          <span>Press <kbd>Shift</kbd> (or click Steer) to route <strong>→</strong> or <strong>↓</strong> through <strong>×2</strong>, <strong>+5s</strong>, <strong>+25</strong>, and <strong>⚡ Flux</strong> pads.</span>
+        </div>
+        <div class="twist-item">
+          <div class="twist-num">3</div>
+          <strong>Branch &amp; Magnetic Keys</strong>
+          <span>Click <em>any</em> word on the board to branch from it. Glowing keys show live valid next-letter counts; press <kbd>Space</kbd> for a clickable Flux Hint.</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="primary-cta" id="btn-start-timed">START 90s CIRCUIT <kbd>↵</kbd></button>
+        <button type="button" class="secondary-cta" id="btn-start-zen">ZEN MODE (NO TIMER)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Round Complete Overlay -->
+  <div class="overlay hidden" id="end-overlay">
+    <div class="modal-card end-modal">
+      <div class="modal-kicker">CIRCUIT COMPLETE</div>
+      <div class="rank-badge" id="end-badge">CIRCUIT ARCHITECT</div>
+      <div class="end-stats" id="end-stats"></div>
+      <div class="end-chain-wrap">
+        <div class="end-chain-label">YOUR WELDED CIRCUIT</div>
+        <div class="end-chain" id="end-chain"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="primary-cta" id="btn-play-again">WELD AGAIN <kbd>↵</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
